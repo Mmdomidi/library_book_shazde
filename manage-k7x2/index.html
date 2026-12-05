@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>پنل مدیریت</title>
+<link rel="icon" href="../logo.png">
+<script>document.documentElement.dataset.theme=localStorage.theme||""</script>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<div class="login" id="lg"><img class="logo" src="../logo.png" alt=""><h2 style="margin:0">پنل مدیریت</h2>
+  <input id="pw" type="password" placeholder="رمز عبور" autocomplete="current-password"><button class="btn" id="go">ورود</button><div class="sub" id="err"></div></div>
+
+<div class="wrap hide" id="app">
+  <div class="top"><h2>⚙️ پنل مدیریت</h2><div class="ctl"><button class="btn s sm" id="th">🌓</button><button class="btn s sm" id="out">خروج</button></div></div>
+  <div class="tabs"><button class="btn" data-t="inv">📦 موجودی</button><button class="btn s" data-t="add" id="tabadd">➕ افزودن</button><button class="btn s" data-t="log">🧾 ورود و خروج</button><button class="btn s" data-t="data">💾 پشتیبان</button></div>
+  <section id="t-inv"><div class="stats" id="stats"></div>
+    <div class="bar"><input id="aq" type="search" placeholder="🔍 جستجو…"><select id="af" style="width:130px"><option value="">همه</option><option value="in">موجود</option><option value="out">تمام‌شده</option></select></div>
+    <div id="list" style="margin-top:10px"></div><div class="pager" id="pg"></div></section>
+  <section id="t-add" class="hide"><h3 id="ftitle" style="margin:8px 0 0">افزودن کتاب جدید</h3><div class="form">
+    <input id="a-title" placeholder="نام کتاب *"><input id="a-pub" placeholder="ناشر">
+    <input id="a-price" type="number" inputmode="numeric" placeholder="قیمت ما (هزار تومان) *"><input id="a-new" type="number" inputmode="numeric" placeholder="قیمت چاپ جدید">
+    <input id="a-stock" type="number" inputmode="numeric" placeholder="تعداد موجودی" value="1"><input id="a-cat" list="cats" placeholder="دسته‌بندی">
+    <select id="a-cond"><option>نو</option><option>کمی آسیب‌دیده</option></select>
+    <textarea id="a-note" class="w" rows="2" placeholder="توضیح درباره کتاب"></textarea></div>
+    <datalist id="cats"></datalist><div class="send"><button class="btn" id="add">افزودن به لیست</button><button class="btn s hide" id="cancel">انصراف</button></div></section>
+  <section id="t-log" class="hide"><div id="logt"></div></section>
+  <section id="t-data" class="hide">
+    <div class="box">✅ تغییرات مستقیم روی گوگل‌شیت ذخیره می‌شود و همه همان لحظه می‌بینند. دکمه‌های زیر فقط برای گرفتن نسخه پشتیبان‌اند.</div>
+    <div class="ctl" style="margin:12px 0"><button class="btn" id="exp">⬇️ دانلود books.js</button><button class="btn s" id="csv">⬇️ CSV برای شیت</button></div></section>
+</div>
+<div id="toast"></div>
+<script src="../core.js"></script>
+<script>
+const PER=20;let page=1,editId=null;
+const addLog=()=>{};
+async function push(op){toast("⏳ در حال ذخیره…");try{const r=await api(op);if(!r.ok)throw 0;toast("✅ ذخیره شد");return r}catch(e){toast("❌ ذخیره نشد! اینترنت را چک کنید");return false}}
+async function enter(){$("#lg").classList.add("hide");$("#app").classList.remove("hide");await loadData(true);
+  try{log=await (await fetch(API_URL+"?log=1&t="+Date.now())).json()}catch(e){}
+  draw()}
+$("#go").onclick=async()=>{const pw=$("#pw").value;
+  $("#err").textContent="در حال بررسی…";sessionStorage.setItem("pk",pw);
+  try{const r=await api({action:"auth"});if(r.ok){sessionStorage.adm=1;enter()}else $("#err").textContent="رمز اشتباه است"}catch(e){$("#err").textContent="خطا در ارتباط با سرور"}};
+$("#pw").addEventListener("keydown",e=>{if(e.key==="Enter")$("#go").click()});
+$("#out").onclick=()=>{sessionStorage.removeItem("adm");sessionStorage.removeItem("pk");location.reload()};
+$("#th").onclick=()=>{const d=document.documentElement,n=(d.dataset.theme||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light"))=="dark"?"light":"dark";d.dataset.theme=localStorage.theme=n};
+if(sessionStorage.adm&&sessionStorage.getItem("pk"))enter();
+function tab(t){$$("[data-t]").forEach(x=>x.className=x.dataset.t===t?"btn":"btn s");["inv","add","log","data"].forEach(k=>$("#t-"+k).classList.toggle("hide",k!==t))}
+$$("[data-t]").forEach(b=>b.onclick=()=>{if(b.dataset.t!=="add")clearForm();tab(b.dataset.t)});
+function draw(){
+  const q=$("#aq").value.trim(),f=$("#af").value;
+  const l=books.filter(b=>(!q||(b.title+b.publisher).includes(q))&&(!f||(f=="in"?b.stock>0:b.stock<=0))).reverse();
+  const pages=Math.max(1,Math.ceil(l.length/PER));page=Math.min(page,pages);
+  $("#stats").innerHTML=[[books.length,"عنوان"],[books.filter(b=>b.stock>0).length,"موجود"],[books.reduce((s,b)=>s+b.stock,0),"کل نسخه‌ها"]].map(([n,t])=>`<div class="stat"><b>${fa(n)}</b><span>${t}</span></div>`).join("");
+  $("#list").innerHTML=l.slice((page-1)*PER,page*PER).map(b=>`<div class="arow"><div><b>${esc(b.title)}</b><div class="sub">${esc(b.publisher||"—")} • ${fa(b.price)} هزار • ${esc(b.category)}</div></div>
+   <div class="ctl"><button class="btn s sm" data-s="${b.id}" data-d="-1">−</button><span class="n" style="color:${b.stock?'inherit':'var(--bad)'}">${fa(b.stock)}</span><button class="btn s sm" data-s="${b.id}" data-d="1">+</button><span class="sp"></span>
+   ${b.stock>0?`<button class="btn in sm" data-sold="${b.id}">✓ فروخته شد</button>`:''}<button class="btn s sm" data-e="${b.id}">✏️ ویرایش</button><button class="btn d sm" data-del="${b.id}">حذف</button></div></div>`).join("")||'<div class="empty">کتابی نیست</div>';
+  pager($("#pg"),page,pages,p=>{page=p;draw();scrollTo({top:0})});
+  $("#logt").innerHTML=log.map(x=>`<div class="lrow"><span><b>${esc(x.type)}</b> • ${esc(x.title)}</span><span class="sub">${fa(x.qty)} • ${new Date(x.t).toLocaleString("fa-IR")}</span></div>`).join("")||'<div class="empty">هنوز گزارشی ثبت نشده</div>';
+  $("#cats").innerHTML=[...new Set(books.map(b=>b.category))].map(c=>`<option value="${esc(c)}">`).join("");
+}
+$("#aq").oninput=$("#af").oninput=()=>{page=1;draw()};
+$("#list").onclick=async e=>{const d=e.target.closest("button")?.dataset;if(!d)return;const b=books.find(x=>x.id==(d.s||d.sold||d.del||d.e));if(!b)return;
+  if(d.e){editId=b.id;$("#a-title").value=b.title;$("#a-pub").value=b.publisher;$("#a-price").value=b.price;$("#a-new").value=b.newPrice||"";$("#a-stock").value=b.stock;$("#a-cat").value=b.category;$("#a-cond").value=b.condition;$("#a-note").value=b.note;
+    $("#ftitle").textContent="ویرایش کتاب";$("#add").textContent="ذخیره تغییرات";$("#cancel").classList.remove("hide");tab("add");scrollTo({top:0});return}
+  let op;
+  if(d.s||d.sold){const n=Math.max(0,b.stock+(d.sold?-1:+d.d));if(n===b.stock)return;b.stock=n;op={action:"stock",id:b.id,stock:n}}
+  else if(confirm(`«${b.title}» حذف شود؟`)){books=books.filter(x=>x!==b);op={action:"delete",id:b.id}}
+  else return;
+  draw();if(!await push(op)){await loadData(true);draw()}};
+function clearForm(keep){editId=null;const p=$("#a-pub").value,c=$("#a-cat").value;$$("#t-add input,#t-add textarea").forEach(i=>i.value="");$("#a-stock").value=1;$("#a-cond").value="نو";$("#ftitle").textContent="افزودن کتاب جدید";$("#add").textContent="افزودن به لیست";$("#cancel").classList.add("hide");if(keep){$("#a-pub").value=p;$("#a-cat").value=c;$("#a-title").focus()}}
+$("#cancel").onclick=()=>{clearForm();tab("inv")};
+$("#add").onclick=async()=>{const t=$("#a-title").value.trim(),pr=+$("#a-price").value;if(!t||!pr)return toast("نام کتاب و قیمت لازم است");
+  const o={title:t,publisher:$("#a-pub").value.trim(),price:pr,newPrice:+$("#a-new").value||null,stock:+$("#a-stock").value||0,category:$("#a-cat").value.trim()||"سایر",note:$("#a-note").value.trim(),condition:$("#a-cond").value};
+  const was=editId;let ok;
+  if(was){const b=books.find(x=>x.id==was);Object.assign(b,o);clearForm();draw();ok=await push({action:"update",book:b});tab("inv")}
+  else{const b={id:Math.max(0,...books.map(x=>x.id))+1,...o};books.push(b);clearForm(true);draw();ok=await push({action:"add",book:o});if(ok&&ok.id)b.id=ok.id}
+  if(!ok){await loadData(true);draw()}};
+const dl=(n,t,ty)=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:ty}));a.download=n;a.click()};
+$("#exp").onclick=()=>dl("books.js","// دیتاست کتاب‌ها\nwindow.BOOKS = "+JSON.stringify(books,null,1)+";\n","text/javascript");
+$("#csv").onclick=()=>dl("books.csv","\ufefftitle,publisher,price,newPrice,stock,category,note,condition\n"+books.map(b=>[b.title,b.publisher,b.price,b.newPrice??"",b.stock,b.category,b.note,b.condition].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(",")).join("\n"),"text/csv");
+</script>
+</body>
+</html>
