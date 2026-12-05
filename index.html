@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f3350">
+<title>کتاب‌فروشی شازده کوچولو | موجودی کتاب‌ها</title>
+<link rel="icon" href="logo.png">
+<script>document.documentElement.dataset.theme=localStorage.theme||""</script>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><button class="menu" id="mn" aria-label="منو">☰</button><img class="logo" src="logo.png" alt="کتاب‌فروشی شازده کوچولو"><h1>کتاب‌فروشی شازده کوچولو</h1><p>موجودی هر روز به‌روز می‌شود • هر کتاب پس از اتمام از لیست حذف می‌شود</p></header>
+<div class="sticky"><div class="wrap">
+  <div class="bar"><input id="q" type="search" placeholder="🔍 جستجوی نام کتاب، ناشر یا توضیحات…"><button class="btn s" id="ftog">فیلتر ⚙️</button></div>
+  <div class="filters" id="filters">
+    <select id="av"><option value="">همه کتاب‌ها</option><option value="1" selected>فقط موجود</option></select>
+    <select id="pub"><option value="">همه ناشران</option></select>
+    <select id="sort"><option value="new">جدیدترین</option><option value="pa">ارزان‌ترین</option><option value="pd">گران‌ترین</option><option value="t">الفبایی</option></select>
+  </div>
+  <div class="chips" id="chips"></div>
+</div></div>
+<main class="wrap"><div class="meta" id="meta"></div><div class="grid" id="grid"><div class="empty">⏳ در حال بارگذاری کتاب‌ها…</div></div><div class="pager" id="pg"></div></main>
+<footer>قیمت‌ها به هزار تومان است<br>کانال: <a href="https://t.me/shazdekocholobook" target="_blank">@shazdekocholobook</a> • سفارش: <a href="https://t.me/ali_yaghoobi110" target="_blank">تلگرام</a> / <a href="https://ble.ir/ali_yaghoobi110" target="_blank">بله</a></footer>
+
+<div class="cartbar" id="cb"><span id="cbt"></span><span>ثبت سفارش ←</span></div>
+<button id="top" aria-label="بالا">↑</button><div id="toast"></div>
+
+<div class="drawer" id="dr"><div class="bg" id="dbg"></div><div class="pn">
+  <div class="row"><h3 style="margin:0">منو</h3><button class="btn s sm" id="dx">✕</button></div>
+  <h4>🎨 تم صفحه</h4><div class="seg" id="seg"><button class="btn s" data-th="light">☀️ روشن</button><button class="btn s" data-th="dark">🌙 تیره</button><button class="btn s" data-th="">🖥 خودکار</button></div>
+  <h4>🌙 درباره ما</h4><div class="box">کتاب‌فروشی شازده کوچولو؛ جایی برای پیدا کردن کتاب‌های خوب با قیمتی دوستانه. موجودی هر روز به‌روز می‌شود و کنار هر کتاب یک معرفی کوتاه نوشته‌ایم تا راحت‌تر انتخاب کنید. کتابی که تمام شود از لیست حذف می‌شود؛ پس اگر چیزی چشمتان را گرفت، زود سفارش بدهید.</div>
+  <h4>📞 ارتباط با ما</h4><div class="box" id="contact"></div><div class="links" id="links"></div>
+</div></div>
+
+<div class="sheet" id="sh"><div class="bg" id="sbg"></div><div class="pn">
+  <div class="row"><h3 style="margin:0">🛒 سفارش شما</h3><button class="btn s sm" id="sx">✕</button></div>
+  <div id="items"></div>
+  <label class="sub">متن پیام (می‌توانید ویرایشش کنید):</label><textarea id="mtxt" rows="6"></textarea>
+  <div class="send"><button class="btn tg" id="stg">ارسال در تلگرام</button><button class="btn bl" id="sbl">ارسال در بله</button></div>
+  <button class="btn s" id="clr">پاک کردن لیست سفارش</button>
+  <div class="sub">با زدن دکمه، متن کپی می‌شود و چت ما باز می‌شود؛ اگر متن خودکار نیامد فقط پیست کنید.</div>
+</div></div>
+
+<script src="core.js"></script>
+<script>
+const PER=16,base=location.href.split(/[?#]/)[0],only=new URLSearchParams(location.search).get("b");
+let cat="",page=1,cart=[];try{cart=JSON.parse(localStorage.cart||"[]")}catch(e){}
+if(only)$("#av").value="";
+const stat=b=>b.stock<=0?'<span class="st bad">● تمام شد</span>':b.stock==1?'<span class="st warn">● آخرین نسخه</span>':`<span class="st ok">● موجود (${fa(b.stock)})</span>`;
+function render(){
+  const cnt={};books.filter(b=>b.stock>0||!$("#av").value).forEach(b=>cnt[b.category]=(cnt[b.category]||0)+1);
+  $("#chips").innerHTML=['',...Object.keys(cnt).sort()].map(c=>`<button class="chip ${c===cat?'on':''}" data-c="${esc(c)}">${c||'همه'}${c?`<i>${fa(cnt[c])}</i>`:''}</button>`).join("");
+  const pubs=[...new Set(books.map(b=>b.publisher).filter(Boolean))].sort(),cur=$("#pub").value;
+  $("#pub").innerHTML='<option value="">همه ناشران</option>'+pubs.map(p=>`<option ${p===cur?'selected':''}>${esc(p)}</option>`).join("");
+  const q=$("#q").value.trim(),pub=$("#pub").value,av=$("#av").value,s=$("#sort").value;
+  const l=books.filter(b=>(!only||String(b.id)===only)&&(!cat||b.category===cat)&&(!pub||b.publisher===pub)&&(!av||b.stock>0)&&(!q||(b.title+b.publisher+b.note).includes(q)));
+  l.sort((a,b)=>s=="pa"?a.price-b.price:s=="pd"?b.price-a.price:s=="t"?a.title.localeCompare(b.title,"fa"):b.id-a.id);
+  const pages=Math.max(1,Math.ceil(l.length/PER));page=Math.min(page,pages);
+  $("#meta").innerHTML=only?`<a href="${base}" style="color:var(--price);font-weight:600">← نمایش همه کتاب‌ها</a>`:`${fa(l.length)} کتاب • صفحه ${fa(page)} از ${fa(pages)}`;
+  $("#grid").innerHTML=l.length?l.slice((page-1)*PER,page*PER).map(b=>{const off=b.newPrice>b.price?Math.round((1-b.price/b.newPrice)*100):0;
+   return `<article class="card ${b.stock<=0?'out':''}"><div class="row"><span class="tag">${esc(b.category)}</span>${stat(b)}</div>
+    <h3>${esc(b.title)}</h3><div class="sub">نشر ${esc(b.publisher||"—")}${b.condition!="نو"?" • "+esc(b.condition):""}</div>
+    <div class="note">${esc(b.note)}</div>
+    <div class="row foot"><div><span class="price">${fa(b.price)} هزار تومان</span><div class="old">${b.newPrice?`چاپ جدید: ${fa(b.newPrice)} هزار${off>=10?`<span class="off">٪${fa(off)} ارزان‌تر</span>`:''}`:'چاپ ندارد'}</div></div>
+    ${b.stock>0?`<button class="btn sm" data-o="${b.id}"></button>`:''}</div></article>`}).join(""):`<div class="empty">${window.loadErr?'خطا در بارگذاری لیست ⚠️ لطفاً صفحه را دوباره باز کنید.':!books.length?'هنوز کتابی ثبت نشده.':'کتابی پیدا نشد 🔍'}</div>`;
+  pager($("#pg"),page,pages,p=>{page=p;render();scrollTo({top:Math.max(0,$("#meta").offsetTop-150),behavior:"smooth"})});
+  drawCart();
+}
+/* ---- سبد سفارش ---- */
+const inCart=id=>cart.includes(id),cbooks=()=>cart.map(id=>books.find(b=>b.id==id)).filter(Boolean);
+function msg(){const l=cbooks();if(!l.length)return"";
+  if(l.length==1)return `با سلام\nکتاب «${l[0].title}» رو می‌خواستم.\n${base}?b=${l[0].id}`;
+  return "با سلام\nکتاب‌های زیر رو می‌خواستم:\n\n"+l.map((b,i)=>`${fa(i+1)}. «${b.title}» (${fa(b.price)} هزار تومان)\n${base}?b=${b.id}`).join("\n\n")}
+function drawCart(){
+  cart=cbooks().map(b=>b.id);localStorage.cart=JSON.stringify(cart);
+  $$("[data-o]").forEach(b=>{const on=inCart(+b.dataset.o);b.className="btn sm"+(on?" in":"");b.textContent=on?"✓ در لیست":"➕ سفارش"});
+  $("#cb").classList.toggle("on",cart.length>0);$("#cbt").textContent=`🛒 ${fa(cart.length)} کتاب در لیست سفارش`;
+  $("#items").innerHTML=cbooks().map(b=>`<div class="item"><span>«${esc(b.title)}»</span><button class="btn s sm" data-rm="${b.id}">✕</button></div>`).join("");
+  if($("#sh").classList.contains("on")){if(!cart.length)$("#sh").classList.remove("on");else $("#mtxt").value=msg()}
+}
+const toggle=id=>{cart=inCart(id)?cart.filter(x=>x!=id):[...cart,id];drawCart()};
+$("#grid").onclick=e=>{const b=e.target.closest("[data-o]");if(b)toggle(+b.dataset.o)};
+$("#items").onclick=e=>{const b=e.target.closest("[data-rm]");if(b)toggle(+b.dataset.rm)};
+$("#cb").onclick=()=>{$("#mtxt").value=msg();$("#sh").classList.add("on")};
+$("#sx").onclick=$("#sbg").onclick=()=>$("#sh").classList.remove("on");
+$("#clr").onclick=()=>{cart=[];drawCart();$("#sh").classList.remove("on")};
+function send(w){const t=$("#mtxt").value;navigator.clipboard?.writeText(t).catch(()=>{});
+  toast("متن سفارش کپی شد؛ اگر خودکار نیامد، در چت پیست کنید 📋");
+  window.open(w=="tg"?`https://t.me/${SHOP.tg}?text=${encodeURIComponent(t)}`:`https://ble.ir/${SHOP.bale}`,"_blank")}
+$("#stg").onclick=()=>send("tg");$("#sbl").onclick=()=>send("bl");
+/* ---- منو و تم ---- */
+const drawer=o=>$("#dr").classList.toggle("on",o);
+$("#mn").onclick=()=>drawer(true);$("#dx").onclick=$("#dbg").onclick=()=>drawer(false);
+const markTheme=()=>$$("#seg [data-th]").forEach(b=>b.classList.toggle("on",b.dataset.th===(localStorage.theme||"")));
+$("#seg").onclick=e=>{const b=e.target.closest("[data-th]");if(!b)return;localStorage.theme=b.dataset.th;document.documentElement.dataset.theme=b.dataset.th;markTheme()};
+markTheme();
+$("#contact").innerHTML=`📍 ${esc(SHOP.city)}، ${esc(SHOP.address)}${SHOP.phone?`<br>☎️ <a href="tel:${esc(SHOP.phone)}">${esc(SHOP.phone)}</a>`:""}`;
+$("#links").innerHTML=[["📍 مسیریابی در بلد",SHOP.balad],["🗺 نقشه گوگل",SHOP.map],["✈️ سفارش در تلگرام",`https://t.me/${SHOP.tg}`],["💬 سفارش در بله",`https://ble.ir/${SHOP.bale}`],["📢 کانال تلگرام",`https://t.me/${SHOP.channel}`]].map(([t,u])=>`<a class="btn s" target="_blank" href="${u}">${t}</a>`).join("");
+/* ---- فیلتر ---- */
+["#q","#sort","#pub","#av"].forEach(s=>$(s).addEventListener("input",()=>{page=1;render()}));
+$("#chips").onclick=e=>{const b=e.target.closest(".chip");if(b){cat=b.dataset.c;page=1;render();scrollTo({top:0})}};
+$("#ftog").onclick=()=>$("#filters").classList.toggle("open");
+addEventListener("scroll",()=>$("#top").classList.toggle("on",scrollY>600),{passive:true});
+$("#top").onclick=()=>scrollTo({top:0,behavior:"smooth"});
+loadData().then(render);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)loadData().then(render)});
+</script>
+</body>
+</html>
